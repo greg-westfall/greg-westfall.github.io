@@ -19,6 +19,7 @@
       height: 100vh;
       width: 100vw;
       user-select: none;
+      cursor: none; /* Hides standard cursor so only the treat is visible */
     }
 
     canvas {
@@ -78,7 +79,7 @@
 
   <div class="container">
     <h1>Greg Westfall</h1>
-    <p>Move your cursor around to spawn energy trails, or chase down the hound to make him dodge!</p>
+    <p>Guide the treat around the screen to feed the hound dog!</p>
     <div class="badge">Interactive Canvas Lab</div>
   </div>
 
@@ -97,116 +98,109 @@
     const mouse = {
       x: width / 2,
       y: height / 2,
-      px: width / 2,
-      py: height / 2,
-      speed: 0
+      active: false
     };
 
     window.addEventListener('mousemove', (e) => {
-      mouse.px = mouse.x;
-      mouse.py = mouse.y;
       mouse.x = e.clientX;
       mouse.y = e.clientY;
-      const dx = mouse.x - mouse.px;
-      const dy = mouse.y - mouse.py;
-      mouse.speed = Math.sqrt(dx * dx + dy * dy);
-
-      // Spawn trail particles
-      for (let i = 0; i < 3; i++) {
-        particles.push(new Particle(mouse.x, mouse.y, mouse.speed));
-      }
+      mouse.active = true;
     });
 
-    // --- Cursor Trail Particles ---
-    const particles = [];
+    // --- Draw Bone / Treat Cursor ---
+    function drawTreat(x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-Math.PI / 4);
 
-    class Particle {
-      constructor(x, y, speed) {
-        this.x = x + (Math.random() - 0.5) * 10;
-        this.y = y + (Math.random() - 0.5) * 10;
-        this.size = Math.random() * 6 + 2;
-        this.vx = (Math.random() - 0.5) * (speed * 0.2 + 1);
-        this.vy = (Math.random() - 0.5) * (speed * 0.2 + 1) - 0.5;
-        this.life = 1;
-        this.decay = Math.random() * 0.03 + 0.015;
-        this.hue = (speed * 5 + 200) % 360; // Changes color with movement speed
-      }
+      ctx.fillStyle = '#f5e6ca';
+      ctx.strokeStyle = '#d4c3a3';
+      ctx.lineWidth = 1.5;
 
-      update() {
-        this.x += this.vx;
-        this.y += this.vy;
-        this.life -= this.decay;
-      }
+      // Shaft of the bone
+      ctx.beginPath();
+      ctx.roundRect(-12, -4, 24, 8, 3);
+      ctx.fill();
+      ctx.stroke();
 
-      draw() {
-        ctx.save();
-        ctx.globalAlpha = Math.max(this.life, 0);
-        ctx.fillStyle = `hsl(${this.hue}, 80%, 60%)`;
-        ctx.shadowColor = `hsl(${this.hue}, 80%, 60%)`;
-        ctx.shadowBlur = 10;
+      // Knuckles
+      const r = 4.5;
+      const points = [
+        [-12, -4], [-12, 4], [12, -4], [12, 4]
+      ];
+
+      points.forEach(([px, py]) => {
         ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.arc(px, py, r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
-      }
+        ctx.stroke();
+      });
+
+      ctx.restore();
     }
 
     // --- Hound Dog Animation ---
     class HoundDog {
       constructor() {
-        this.x = 100;
-        this.y = 100;
-        this.vx = 3;
-        this.vy = 2;
+        this.x = width / 4;
+        this.y = height / 4;
+        this.vx = 0;
+        this.vy = 0;
         this.angle = 0;
         this.stride = 0;
+        this.maxSpeed = 5;
+        this.accel = 0.2;
       }
 
       update() {
-        // Chase/Flee interaction with mouse
-        const dx = this.x - mouse.x;
-        const dy = this.y - mouse.y;
+        const dx = mouse.x - this.x;
+        const dy = mouse.y - this.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
 
-        if (dist < 150) {
-          // Dodge away from cursor
-          const angle = Math.atan2(dy, dx);
-          this.vx += Math.cos(angle) * 0.8;
-          this.vy += Math.sin(angle) * 0.8;
-        }
+        // Chase the treat cursor if it's more than 25px away
+        if (dist > 25) {
+          const targetAngle = Math.atan2(dy, dx);
+          
+          // Smooth rotation towards target
+          let angleDiff = targetAngle - this.angle;
+          while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+          while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+          this.angle += angleDiff * 0.1;
 
-        // Limit speed
-        const currentSpeed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
-        if (currentSpeed > 8) {
-          this.vx = (this.vx / currentSpeed) * 8;
-          this.vy = (this.vy / currentSpeed) * 8;
-        }
+          // Accelerate in target direction
+          this.vx += Math.cos(this.angle) * this.accel;
+          this.vy += Math.sin(this.angle) * this.accel;
 
-        // Bounce off screen edges
-        if (this.x < 50 || this.x > width - 50) this.vx *= -1;
-        if (this.y < 50 || this.y > height - 50) this.vy *= -1;
+          // Cap max speed
+          const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+          if (speed > this.maxSpeed) {
+            this.vx = (this.vx / speed) * this.maxSpeed;
+            this.vy = (this.vy / speed) * this.maxSpeed;
+          }
+
+          this.stride += speed * 0.15;
+        } else {
+          // Slow down when close to treat
+          this.vx *= 0.85;
+          this.vy *= 0.85;
+          this.stride += 0.02;
+        }
 
         this.x += this.vx;
         this.y += this.vy;
-
-        // Animate body lean and leg movement speed
-        this.angle = Math.atan2(this.vy, this.vx);
-        this.stride += currentSpeed * 0.15;
       }
 
       draw() {
         ctx.save();
         ctx.translate(this.x, this.y);
-        // Face directional movement
         ctx.rotate(this.angle);
 
-        // Hound Body Style
         const tanColor = '#c68a4c';
         const darkTan = '#9a6430';
         const blackColor = '#2d2319';
 
-        const bounce = Math.sin(this.stride) * 4;
-        const legSwing = Math.sin(this.stride) * 12;
+        const bounce = Math.sin(this.stride) * 3;
+        const legSwing = Math.sin(this.stride) * 10;
 
         // Back Legs
         ctx.fillStyle = darkTan;
@@ -215,13 +209,15 @@
         ctx.ellipse(15 - legSwing, 15, 4, 12, -0.2, 0, Math.PI * 2);
         ctx.fill();
 
-        // Tail
+        // Tail (Happy wag when close to treat)
+        const dist = Math.sqrt((mouse.x - this.x) ** 2 + (mouse.y - this.y) ** 2);
+        const tailWagSpeed = dist < 60 ? 0.4 : 0.15;
         ctx.strokeStyle = tanColor;
         ctx.lineWidth = 4;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(-30, -2);
-        ctx.quadraticCurveTo(-45, -15 + Math.sin(this.stride * 2) * 5, -40, -25);
+        ctx.quadraticCurveTo(-45, -15 + Math.sin(Date.now() * tailWagSpeed * 0.05) * 8, -40, -25);
         ctx.stroke();
 
         // Torso / Body
@@ -230,7 +226,7 @@
         ctx.ellipse(0, bounce, 32, 16, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Saddle / Black Hound Patch
+        // Saddle / Black Patch
         ctx.fillStyle = blackColor;
         ctx.beginPath();
         ctx.ellipse(-5, bounce - 2, 18, 12, 0, 0, Math.PI * 2);
@@ -248,21 +244,21 @@
         ctx.ellipse(28, bounce - 10, 14, 12, 0.1, 0, Math.PI * 2);
         ctx.fill();
 
-        // Long Droopy Snout
+        // Snout
         ctx.beginPath();
         ctx.ellipse(38, bounce - 7, 12, 8, 0.1, 0, Math.PI * 2);
         ctx.fill();
 
-        // Black Nose
+        // Nose
         ctx.fillStyle = blackColor;
         ctx.beginPath();
         ctx.arc(48, bounce - 8, 3.5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Floppy Hound Ear
+        // Floppy Ear
         ctx.fillStyle = darkTan;
         ctx.beginPath();
-        ctx.ellipse(22, bounce - 4 + Math.sin(this.stride) * 3, 7, 16, 0.4, 0, Math.PI * 2);
+        ctx.ellipse(22, bounce - 4 + Math.sin(this.stride) * 2, 7, 16, 0.4, 0, Math.PI * 2);
         ctx.fill();
 
         // Eye
@@ -283,22 +279,17 @@
 
     // --- Main Loop ---
     function animate() {
-      // Light trailing clear effect
-      ctx.fillStyle = 'rgba(13, 15, 24, 0.25)';
+      ctx.fillStyle = '#0d0f18';
       ctx.fillRect(0, 0, width, height);
-
-      // Render Particles
-      for (let i = particles.length - 1; i >= 0; i--) {
-        particles[i].update();
-        particles[i].draw();
-        if (particles[i].life <= 0) {
-          particles.splice(i, 1);
-        }
-      }
 
       // Render Hound
       hound.update();
       hound.draw();
+
+      // Render Bone Treat Cursor
+      if (mouse.active) {
+        drawTreat(mouse.x, mouse.y);
+      }
 
       requestAnimationFrame(animate);
     }
