@@ -19,7 +19,7 @@
       height: 100vh;
       width: 100vw;
       user-select: none;
-      cursor: none; /* Hides standard cursor so only the treat is visible */
+      cursor: none;
     }
 
     canvas {
@@ -50,26 +50,7 @@
       background: linear-gradient(135deg, #ff7b00, #ffae00, #3a86ff);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      margin-bottom: 1rem;
       text-shadow: 0 10px 30px rgba(255, 123, 0, 0.2);
-    }
-
-    p {
-      font-size: 1.25rem;
-      color: #94a3b8;
-      max-width: 500px;
-      line-height: 1.6;
-    }
-
-    .badge {
-      margin-top: 2rem;
-      padding: 8px 18px;
-      border-radius: 20px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      font-size: 0.9rem;
-      color: #e2e8f0;
-      backdrop-filter: blur(10px);
     }
   </style>
 </head>
@@ -79,8 +60,6 @@
 
   <div class="container">
     <h1>Greg Westfall</h1>
-    <p>Guide the treat around the screen to feed the hound dog!</p>
-    <div class="badge">Interactive Canvas Lab</div>
   </div>
 
   <script>
@@ -157,21 +136,17 @@
         const dy = mouse.y - this.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
 
-        // Chase the treat cursor if it's more than 25px away
         if (dist > 25) {
           const targetAngle = Math.atan2(dy, dx);
           
-          // Smooth rotation towards target
           let angleDiff = targetAngle - this.angle;
           while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
           while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
           this.angle += angleDiff * 0.1;
 
-          // Accelerate in target direction
           this.vx += Math.cos(this.angle) * this.accel;
           this.vy += Math.sin(this.angle) * this.accel;
 
-          // Cap max speed
           const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
           if (speed > this.maxSpeed) {
             this.vx = (this.vx / speed) * this.maxSpeed;
@@ -180,7 +155,6 @@
 
           this.stride += speed * 0.15;
         } else {
-          // Slow down when close to treat
           this.vx *= 0.85;
           this.vy *= 0.85;
           this.stride += 0.02;
@@ -209,7 +183,7 @@
         ctx.ellipse(15 - legSwing, 15, 4, 12, -0.2, 0, Math.PI * 2);
         ctx.fill();
 
-        // Tail (Happy wag when close to treat)
+        // Tail
         const dist = Math.sqrt((mouse.x - this.x) ** 2 + (mouse.y - this.y) ** 2);
         const tailWagSpeed = dist < 60 ? 0.4 : 0.15;
         ctx.strokeStyle = tanColor;
@@ -282,11 +256,9 @@
       ctx.fillStyle = '#0d0f18';
       ctx.fillRect(0, 0, width, height);
 
-      // Render Hound
       hound.update();
       hound.draw();
 
-      // Render Bone Treat Cursor
       if (mouse.active) {
         drawTreat(mouse.x, mouse.y);
       }
