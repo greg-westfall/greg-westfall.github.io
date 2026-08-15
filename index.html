@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Greg Westfall</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #0d0f18;
+      color: #f0f4f8;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      user-select: none;
+    }
+
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .container {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      text-align: center;
+      padding: 20px;
+      pointer-events: none;
+    }
+
+    h1 {
+      font-size: 4rem;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, #ff7b00, #ffae00, #3a86ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 1rem;
+      text-shadow: 0 10px 30px rgba(255, 123, 0, 0.2);
+    }
+
+    p {
+      font-size: 1.25rem;
+      color: #94a3b8;
+      max-width: 500px;
+      line-height: 1.6;
+    }
+
+    .badge {
+      margin-top: 2rem;
+      padding: 8px 18px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.9rem;
+      color: #e2e8f0;
+      backdrop-filter: blur(10px);
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="stage"></canvas>
+
+  <div class="container">
+    <h1>Greg Westfall</h1>
+    <p>Move your cursor around to spawn energy trails, or chase down the hound to make him dodge!</p>
+    <div class="badge">Interactive Canvas Lab</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight;
+
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    });
+
+    const mouse = {
+      x: width / 2,
+      y: height / 2,
+      px: width / 2,
+      py: height / 2,
+      speed: 0
+    };
+
+    window.addEventListener('mousemove', (e) => {
+      mouse.px = mouse.x;
+      mouse.py = mouse.y;
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+      const dx = mouse.x - mouse.px;
+      const dy = mouse.y - mouse.py;
+      mouse.speed = Math.sqrt(dx * dx + dy * dy);
+
+      // Spawn trail particles
+      for (let i = 0; i < 3; i++) {
+        particles.push(new Particle(mouse.x, mouse.y, mouse.speed));
+      }
+    });
+
+    // --- Cursor Trail Particles ---
+    const particles = [];
+
+    class Particle {
+      constructor(x, y, speed) {
+        this.x = x + (Math.random() - 0.5) * 10;
+        this.y = y + (Math.random() - 0.5) * 10;
+        this.size = Math.random() * 6 + 2;
+        this.vx = (Math.random() - 0.5) * (speed * 0.2 + 1);
+        this.vy = (Math.random() - 0.5) * (speed * 0.2 + 1) - 0.5;
+        this.life = 1;
+        this.decay = Math.random() * 0.03 + 0.015;
+        this.hue = (speed * 5 + 200) % 360; // Changes color with movement speed
+      }
+
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.life -= this.decay;
+      }
+
+      draw() {
+        ctx.save();
+        ctx.globalAlpha = Math.max(this.life, 0);
+        ctx.fillStyle = `hsl(${this.hue}, 80%, 60%)`;
+        ctx.shadowColor = `hsl(${this.hue}, 80%, 60%)`;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // --- Hound Dog Animation ---
+    class HoundDog {
+      constructor() {
+        this.x = 100;
+        this.y = 100;
+        this.vx = 3;
+        this.vy = 2;
+        this.angle = 0;
+        this.stride = 0;
+      }
+
+      update() {
+        // Chase/Flee interaction with mouse
+        const dx = this.x - mouse.x;
+        const dy = this.y - mouse.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist < 150) {
+          // Dodge away from cursor
+          const angle = Math.atan2(dy, dx);
+          this.vx += Math.cos(angle) * 0.8;
+          this.vy += Math.sin(angle) * 0.8;
+        }
+
+        // Limit speed
+        const currentSpeed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+        if (currentSpeed > 8) {
+          this.vx = (this.vx / currentSpeed) * 8;
+          this.vy = (this.vy / currentSpeed) * 8;
+        }
+
+        // Bounce off screen edges
+        if (this.x < 50 || this.x > width - 50) this.vx *= -1;
+        if (this.y < 50 || this.y > height - 50) this.vy *= -1;
+
+        this.x += this.vx;
+        this.y += this.vy;
+
+        // Animate body lean and leg movement speed
+        this.angle = Math.atan2(this.vy, this.vx);
+        this.stride += currentSpeed * 0.15;
+      }
+
+      draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        // Face directional movement
+        ctx.rotate(this.angle);
+
+        // Hound Body Style
+        const tanColor = '#c68a4c';
+        const darkTan = '#9a6430';
+        const blackColor = '#2d2319';
+
+        const bounce = Math.sin(this.stride) * 4;
+        const legSwing = Math.sin(this.stride) * 12;
+
+        // Back Legs
+        ctx.fillStyle = darkTan;
+        ctx.beginPath();
+        ctx.ellipse(-20 + legSwing, 15, 4, 12, 0.2, 0, Math.PI * 2);
+        ctx.ellipse(15 - legSwing, 15, 4, 12, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tail
+        ctx.strokeStyle = tanColor;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-30, -2);
+        ctx.quadraticCurveTo(-45, -15 + Math.sin(this.stride * 2) * 5, -40, -25);
+        ctx.stroke();
+
+        // Torso / Body
+        ctx.fillStyle = tanColor;
+        ctx.beginPath();
+        ctx.ellipse(0, bounce, 32, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Saddle / Black Hound Patch
+        ctx.fillStyle = blackColor;
+        ctx.beginPath();
+        ctx.ellipse(-5, bounce - 2, 18, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Front Legs
+        ctx.fillStyle = tanColor;
+        ctx.beginPath();
+        ctx.ellipse(-20 - legSwing, 15, 4, 12, -0.2, 0, Math.PI * 2);
+        ctx.ellipse(15 + legSwing, 15, 4, 12, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Head
+        ctx.beginPath();
+        ctx.ellipse(28, bounce - 10, 14, 12, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Long Droopy Snout
+        ctx.beginPath();
+        ctx.ellipse(38, bounce - 7, 12, 8, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Black Nose
+        ctx.fillStyle = blackColor;
+        ctx.beginPath();
+        ctx.arc(48, bounce - 8, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Floppy Hound Ear
+        ctx.fillStyle = darkTan;
+        ctx.beginPath();
+        ctx.ellipse(22, bounce - 4 + Math.sin(this.stride) * 3, 7, 16, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Eye
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(30, bounce - 13, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = blackColor;
+        ctx.beginPath();
+        ctx.arc(31, bounce - 13, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    const hound = new HoundDog();
+
+    // --- Main Loop ---
+    function animate() {
+      // Light trailing clear effect
+      ctx.fillStyle = 'rgba(13, 15, 24, 0.25)';
+      ctx.fillRect(0, 0, width, height);
+
+      // Render Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        particles[i].update();
+        particles[i].draw();
+        if (particles[i].life <= 0) {
+          particles.splice(i, 1);
+        }
+      }
+
+      // Render Hound
+      hound.update();
+      hound.draw();
+
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
